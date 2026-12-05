@@ -1,9 +1,12 @@
 // Service worker : met l'application en cache pour un usage hors ligne.
 // La version et la liste des fichiers sont réécrites par tools/publish.py.
 // ASSETS-START
-const CACHE = "enquete-efbaa0610f";
+const CACHE = "enquete-97b8526068";
 const ASSETS = [
   "./",
+  "./fonts/IMFeENrm28P.ttf",
+  "./fonts/IMFeENsc28P.ttf",
+  "./fonts/OFL.txt",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/roles/acrobat.jpg",
