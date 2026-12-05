@@ -9,7 +9,7 @@ export const norm = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCas
 
 // Pastille ronde avec une initiale (rôle sans icône, joueur sans rôle).
 export const placeholder = (letter) => "data:image/svg+xml," + encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#f4eee2"/><text x="32" y="42" font-family="Georgia,serif" font-size="30" font-weight="700" text-anchor="middle" fill="#16121c">${letter}</text></svg>`);
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#f4eee2"/><text x="32" y="42" font-family="Georgia,serif" font-size="30" font-weight="700" text-anchor="middle" fill="#0f0b0b">${letter}</text></svg>`);
 
 // Icône d'un rôle ; si l'image manque, l'initiale s'affiche (voir main.js).
 export const icon = (id, size) =>
