@@ -62,12 +62,9 @@ export function renderTable() {
         <span class="sub">${esc(sub)}</span>
       </button>`;
   }).join("");
-  const noMe = !ps.some((p) => p.me)
-    ? `<p class="nudge">Touchez votre jeton puis « C'est moi » pour que le Journal et vos voisins se remplissent tout seuls.</p>` : "";
 
   const before = seatRects();
   $("#table-view").innerHTML = `
-    ${noMe}
     <div class="table-wrap">
       <div class="table-circle">
         ${seats}
