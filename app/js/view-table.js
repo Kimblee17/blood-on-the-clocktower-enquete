@@ -139,9 +139,8 @@ function renderChecks() {
 function initPointer() {
   const view = $("#table-view");
   let g = null; // geste en cours
-  const touches = new Map(); // doigts posés sur la table (pointerId -> {x, y})
   let pinch = null; // rotation à deux doigts en cours
-  const pinchAngle = () => { const [a, b] = [...touches.values()]; return Math.atan2(b.y - a.y, b.x - a.x); };
+  const pinchAngle = (t) => Math.atan2(t[1].clientY - t[0].clientY, t[1].clientX - t[0].clientX);
   const placeSeats = () => {
     const n = L.players().length;
     view.querySelectorAll(".seat").forEach((s) => {
@@ -152,16 +151,6 @@ function initPointer() {
   const cancelTimer = () => { if (g?.timer) { clearTimeout(g.timer); g.timer = null; } };
 
   view.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "touch" && e.target.closest(".table-circle") && !g?.armed) {
-      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (touches.size === 2) {
-        // Deuxième doigt : on abandonne l'appui long éventuel et on pivote la table.
-        if (g) { cancelTimer(); g.moved = true; }
-        pinch = { a0: pinchAngle(), r0: tableRot() };
-        return;
-      }
-      if (touches.size > 2) return;
-    }
     const seat = e.target.closest(".seat");
     if (!seat || e.button > 0) return;
     g = { seat, id: seat.dataset.id, from: Number(seat.dataset.i), x0: e.clientX, y0: e.clientY, armed: false, drag: false, moved: false, pointerId: e.pointerId };
@@ -177,16 +166,7 @@ function initPointer() {
   });
 
   view.addEventListener("pointermove", (e) => {
-    if (touches.has(e.pointerId)) {
-      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pinch && touches.size === 2) {
-        let d = pinchAngle() - pinch.a0;
-        d = Math.atan2(Math.sin(d), Math.cos(d)); // écart le plus court
-        app.state.tableRot = pinch.r0 + d;
-        placeSeats();
-        return;
-      }
-    }
+    if (pinch) return;
     if (!g || e.pointerId !== g.pointerId) return;
     const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
     if (!g.armed) {
@@ -205,10 +185,34 @@ function initPointer() {
   });
 
   // Pendant le déplacement, l'écran ne défile pas.
-  view.addEventListener("touchmove", (e) => { if (g?.armed || pinch) e.preventDefault(); }, { passive: false });
+  // Rotation à deux doigts : événements tactiles bruts (les événements « pointeur » sont
+  // annulés par le navigateur dès qu'il prend un pincement pour un zoom).
+  const inCircle = (e) => e.target.closest?.(".table-circle");
+  view.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 2 || !inCircle(e) || g?.armed) return;
+    // Deuxième doigt : on abandonne l'appui long éventuel et on pivote la table.
+    if (g) { cancelTimer(); g.moved = true; }
+    pinch = { a0: pinchAngle(e.touches), r0: tableRot() };
+    e.preventDefault();
+  }, { passive: false });
+  view.addEventListener("touchmove", (e) => {
+    if (pinch && e.touches.length === 2) {
+      e.preventDefault();
+      let d = pinchAngle(e.touches) - pinch.a0;
+      d = Math.atan2(Math.sin(d), Math.cos(d)); // écart le plus court
+      app.state.tableRot = pinch.r0 + d;
+      placeSeats();
+    } else if (g?.armed) e.preventDefault();
+  }, { passive: false });
+  const endPinch = (e) => { if (pinch && e.touches.length < 2) { pinch = null; save(); } };
+  view.addEventListener("touchend", endPinch);
+  view.addEventListener("touchcancel", endPinch);
+  // Safari iOS : pas de zoom de la page quand on pince sur la table.
+  for (const t of ["gesturestart", "gesturechange", "gestureend"]) {
+    view.addEventListener(t, (e) => { if (inCircle(e)) e.preventDefault(); });
+  }
 
   const end = (e) => {
-    if (touches.delete(e.pointerId) && pinch && touches.size < 2) { pinch = null; save(); }
     if (!g || e.pointerId !== g.pointerId) return;
     cancelTimer();
     const finished = g;
