@@ -323,7 +323,7 @@ dialog a { color: var(--accent); }
 .note.warn { color: var(--danger); font-style: normal; }
 
 /* ---------- Table en cercle ---------- */
-.table-wrap { container-type: inline-size; max-width: 640px; margin: 0 auto; }
+.table-wrap { container-type: inline-size; max-width: 640px; margin: 0 auto; touch-action: pan-y; }
 .table-circle {
   position: relative; aspect-ratio: 1; width: 100%;
   border-radius: 50%;
@@ -585,7 +585,7 @@ body.discreet .topbar { z-index: 41; }
 #discreet[aria-pressed="true"] { border-color: var(--sel); color: var(--sel); }
 
 /* ---------- Table : glisser-déposer ---------- */
-.seat { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.seat { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .seat.lifted { z-index: 5; }
 .seat.lifted .tok img { transform: scale(1.12); box-shadow: 0 10px 24px rgba(0,0,0,.6), 0 0 0 3px var(--sel); }
 .seat.dragging { transition: none; opacity: .92; }

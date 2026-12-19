@@ -22,8 +22,10 @@ function token(p) {
 }
 
 // Position (en %) de la place i sur n autour du cercle, en partant du haut.
+// La table peut être pivotée à deux doigts : app.state.tableRot (radians).
+const tableRot = () => Number(app.state.tableRot) || 0;
 const seatPos = (i, n) => {
-  const a = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(n, 1);
+  const a = -Math.PI / 2 + tableRot() + (2 * Math.PI * i) / Math.max(n, 1);
   return { x: 50 + 40 * Math.cos(a), y: 50 + 40 * Math.sin(a) };
 };
 
@@ -137,9 +139,29 @@ function renderChecks() {
 function initPointer() {
   const view = $("#table-view");
   let g = null; // geste en cours
+  const touches = new Map(); // doigts posés sur la table (pointerId -> {x, y})
+  let pinch = null; // rotation à deux doigts en cours
+  const pinchAngle = () => { const [a, b] = [...touches.values()]; return Math.atan2(b.y - a.y, b.x - a.x); };
+  const placeSeats = () => {
+    const n = L.players().length;
+    view.querySelectorAll(".seat").forEach((s) => {
+      const { x, y } = seatPos(Number(s.dataset.i), n);
+      s.style.left = `${x.toFixed(2)}%`; s.style.top = `${y.toFixed(2)}%`;
+    });
+  };
   const cancelTimer = () => { if (g?.timer) { clearTimeout(g.timer); g.timer = null; } };
 
   view.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch" && e.target.closest(".table-circle") && !g?.armed) {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) {
+        // Deuxième doigt : on abandonne l'appui long éventuel et on pivote la table.
+        if (g) { cancelTimer(); g.moved = true; }
+        pinch = { a0: pinchAngle(), r0: tableRot() };
+        return;
+      }
+      if (touches.size > 2) return;
+    }
     const seat = e.target.closest(".seat");
     if (!seat || e.button > 0) return;
     g = { seat, id: seat.dataset.id, from: Number(seat.dataset.i), x0: e.clientX, y0: e.clientY, armed: false, drag: false, moved: false, pointerId: e.pointerId };
@@ -155,6 +177,16 @@ function initPointer() {
   });
 
   view.addEventListener("pointermove", (e) => {
+    if (touches.has(e.pointerId)) {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && touches.size === 2) {
+        let d = pinchAngle() - pinch.a0;
+        d = Math.atan2(Math.sin(d), Math.cos(d)); // écart le plus court
+        app.state.tableRot = pinch.r0 + d;
+        placeSeats();
+        return;
+      }
+    }
     if (!g || e.pointerId !== g.pointerId) return;
     const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
     if (!g.armed) {
@@ -168,14 +200,15 @@ function initPointer() {
     const circle = $(".table-circle").getBoundingClientRect();
     const a = Math.atan2(e.clientY - (circle.top + circle.height / 2), e.clientX - (circle.left + circle.width / 2));
     const n = L.players().length;
-    g.to = ((Math.round(((a + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI / n))) % n + n) % n;
+    g.to = ((Math.round(((a + Math.PI / 2 - tableRot() + 4 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI / n))) % n + n) % n;
     view.querySelectorAll(".seat").forEach((s) => s.classList.toggle("drop-target", Number(s.dataset.i) === g.to && s !== g.seat));
   });
 
   // Pendant le déplacement, l'écran ne défile pas.
-  view.addEventListener("touchmove", (e) => { if (g?.armed) e.preventDefault(); }, { passive: false });
+  view.addEventListener("touchmove", (e) => { if (g?.armed || pinch) e.preventDefault(); }, { passive: false });
 
   const end = (e) => {
+    if (touches.delete(e.pointerId) && pinch && touches.size < 2) { pinch = null; save(); }
     if (!g || e.pointerId !== g.pointerId) return;
     cancelTimer();
     const finished = g;
